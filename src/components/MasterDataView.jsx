@@ -15,6 +15,7 @@ import {
   Wrench,
   AlertCircle
 } from 'lucide-react';
+import { formatNumberIndo } from '@/lib/calculator';
 
 export default function MasterDataView({
   projectId,
@@ -60,6 +61,25 @@ export default function MasterDataView({
   const [newProjPelaksana, setNewProjPelaksana] = useState('');
   const [newProjPengawas, setNewProjPengawas] = useState('');
   const [newProjKepalaSeksi, setNewProjKepalaSeksi] = useState('');
+  const [newProjTargetPerencanaan, setNewProjTargetPerencanaan] = useState('');
+  const [newProjTargetPanjang, setNewProjTargetPanjang] = useState('');
+
+  // Standard pipe installation options for Target Perencanaan
+  const DEFAULT_PIPE_TARGETS = [
+    'Pemasangan Pipa HDPE PE-100 OD 90 mm (3 Inch)',
+    'Pemasangan Pipa HDPE PE-100 OD 63 mm (2 Inch)'
+  ];
+
+  // Combine default options with any additional Pemasangan Pipa HDPE items in master data
+  const pipeTargetOptions = Array.from(
+    new Set([
+      ...DEFAULT_PIPE_TARGETS,
+      ...categories
+        .flatMap((c) => c.items || [])
+        .map((it) => it.nama_item)
+        .filter((name) => name && name.toLowerCase().includes('pemasangan pipa hdpe'))
+    ])
+  );
 
   // ==========================================
   // EDIT STATES (Modals/Inline)
@@ -338,7 +358,9 @@ export default function MasterDataView({
           waktu_pelaksanaan: newProjWaktu || null,
           pelaksana: newProjPelaksana.trim() || null,
           pengawas_bagian: newProjPengawas.trim() || null,
-          kepala_seksi_bagian: newProjKepalaSeksi.trim() || null
+          kepala_seksi_bagian: newProjKepalaSeksi.trim() || null,
+          target_perencanaan: newProjTargetPerencanaan || null,
+          target_panjang_pipa: newProjTargetPanjang !== '' ? newProjTargetPanjang : null
         })
       });
       if (res.ok) {
@@ -349,6 +371,8 @@ export default function MasterDataView({
         setNewProjPelaksana('');
         setNewProjPengawas('');
         setNewProjKepalaSeksi('');
+        setNewProjTargetPerencanaan('');
+        setNewProjTargetPanjang('');
         onRefreshProjects();
         showMsg('Proyek baru berhasil dibuat!');
       }
@@ -372,7 +396,13 @@ export default function MasterDataView({
           waktu_pelaksanaan: editingProject.waktu_pelaksanaan || null,
           pelaksana: editingProject.pelaksana ? editingProject.pelaksana.trim() : null,
           pengawas_bagian: editingProject.pengawas_bagian ? editingProject.pengawas_bagian.trim() : null,
-          kepala_seksi_bagian: editingProject.kepala_seksi_bagian ? editingProject.kepala_seksi_bagian.trim() : null
+          kepala_seksi_bagian: editingProject.kepala_seksi_bagian ? editingProject.kepala_seksi_bagian.trim() : null,
+          target_perencanaan: editingProject.target_perencanaan || null,
+          target_panjang_pipa:
+            editingProject.target_panjang_pipa !== '' && editingProject.target_panjang_pipa !== null && editingProject.target_panjang_pipa !== undefined
+              ? editingProject.target_panjang_pipa
+              : null,
+          status: editingProject.status || 'proses'
         })
       });
       if (res.ok) {
@@ -910,6 +940,51 @@ export default function MasterDataView({
               </div>
             </div>
 
+            <div className="pt-1 border-t border-zinc-100 space-y-1">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div className="sm:col-span-2">
+                  <label className="block text-[11px] font-medium text-zinc-700 mb-0.5">
+                    Target Perencanaan (Pemasangan Pipa HDPE)
+                  </label>
+                  <select
+                    value={newProjTargetPerencanaan}
+                    onChange={(e) => setNewProjTargetPerencanaan(e.target.value)}
+                    className="w-full px-2.5 py-1.5 rounded border border-zinc-300 bg-white text-zinc-900 focus:outline-none focus:border-zinc-500"
+                  >
+                    <option value="">-- Pilih Ukuran Pipa Target Perencanaan --</option>
+                    {pipeTargetOptions.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-medium text-zinc-700 mb-0.5">
+                    Panjang Target (meter)
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="number"
+                      step="any"
+                      min="0"
+                      placeholder="cth: 300"
+                      value={newProjTargetPanjang}
+                      onChange={(e) => setNewProjTargetPanjang(e.target.value)}
+                      className="w-full px-2.5 py-1.5 pr-8 rounded border border-zinc-300 bg-white text-zinc-900 font-mono focus:outline-none focus:border-zinc-500"
+                    />
+                    <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-zinc-400 font-mono">
+                      m
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <p className="text-[10px] text-zinc-400">
+                Menentukan item pemasangan pipa HDPE (Poin III) dan target panjang yang berlaku pada proyek ini.
+              </p>
+            </div>
+
             <button
               type="submit"
               className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded text-xs font-medium"
@@ -924,7 +999,18 @@ export default function MasterDataView({
               <div key={p.id} className="bg-white rounded-lg p-3.5 border border-zinc-200 text-xs space-y-2">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <h4 className="font-semibold text-zinc-900 text-sm">{p.nama_pekerjaan}</h4>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h4 className="font-semibold text-zinc-900 text-sm">{p.nama_pekerjaan}</h4>
+                      <span
+                        className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
+                          p.status === 'selesai'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : 'bg-amber-50 text-amber-700 border-amber-200'
+                        }`}
+                      >
+                        {p.status === 'selesai' ? 'Selesai' : 'Proses'}
+                      </span>
+                    </div>
                     <div className="text-zinc-500 text-[11px] flex flex-wrap gap-x-3 gap-y-0.5 mt-0.5">
                       <span>SPP: <strong className="text-zinc-700">{p.no_spp || '-'}</strong></span>
                       <span>Pelaksana: <strong className="text-zinc-700">{p.pelaksana || '-'}</strong></span>
@@ -933,6 +1019,15 @@ export default function MasterDataView({
                       )}
                       {p.kepala_seksi_bagian && (
                         <span>Kasi Bagian: <strong className="text-zinc-700">{p.kepala_seksi_bagian}</strong></span>
+                      )}
+                      {p.target_perencanaan && (
+                        <span>
+                          Target Pipa:{' '}
+                          <strong className="text-blue-700">
+                            {p.target_perencanaan}
+                            {p.target_panjang_pipa ? ` — ${formatNumberIndo(p.target_panjang_pipa)} m` : ''}
+                          </strong>
+                        </span>
                       )}
                       {p.waktu_pelaksanaan && <span>Waktu: <strong>{p.waktu_pelaksanaan} Hari</strong></span>}
                       <span>Total Laporan: <strong>{p.total_reports || 0} Hari</strong></span>
@@ -1320,6 +1415,54 @@ export default function MasterDataView({
                     className="w-full px-2.5 py-1.5 rounded border border-zinc-300 bg-white text-zinc-900 focus:outline-none focus:border-zinc-500"
                   />
                 </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div className="sm:col-span-2">
+                  <label className="block text-[11px] text-zinc-500 mb-0.5">Target Perencanaan (Pemasangan Pipa HDPE)</label>
+                  <select
+                    value={editingProject.target_perencanaan || ''}
+                    onChange={(e) => setEditingProject({ ...editingProject, target_perencanaan: e.target.value })}
+                    className="w-full px-2.5 py-1.5 rounded border border-zinc-300 bg-white text-zinc-900 focus:outline-none focus:border-zinc-500"
+                  >
+                    <option value="">-- Pilih Ukuran Pipa Target Perencanaan --</option>
+                    {pipeTargetOptions.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] text-zinc-500 mb-0.5">Panjang Target (meter)</label>
+                  <div className="relative">
+                    <input
+                      type="number"
+                      step="any"
+                      min="0"
+                      placeholder="cth: 300"
+                      value={editingProject.target_panjang_pipa ?? ''}
+                      onChange={(e) => setEditingProject({ ...editingProject, target_panjang_pipa: e.target.value })}
+                      className="w-full px-2.5 py-1.5 pr-8 rounded border border-zinc-300 bg-white text-zinc-900 font-mono focus:outline-none focus:border-zinc-500"
+                    />
+                    <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-zinc-400 font-mono">
+                      m
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] text-zinc-500 mb-0.5">Status Proyek</label>
+                <select
+                  value={editingProject.status || 'proses'}
+                  onChange={(e) => setEditingProject({ ...editingProject, status: e.target.value })}
+                  className="w-full px-2.5 py-1.5 rounded border border-zinc-300 bg-white text-zinc-900 focus:outline-none focus:border-zinc-500"
+                >
+                  <option value="proses">Proses</option>
+                  <option value="selesai">Selesai</option>
+                </select>
               </div>
 
               <div className="flex justify-end gap-2 pt-2">

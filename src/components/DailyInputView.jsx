@@ -9,7 +9,8 @@ import {
   AlertCircle, 
   Users, 
   Wrench, 
-  Layers
+  Layers,
+  Lock
 } from 'lucide-react';
 import { calculateVolume, formatNumberIndo } from '@/lib/calculator';
 
@@ -17,6 +18,7 @@ const INDO_DAYS = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu
 
 export default function DailyInputView({
   projectId,
+  project = null,
   onSaveSuccess,
   onCancel,
   editReportId = null
@@ -415,6 +417,54 @@ export default function DailyInputView({
   const equipBahan = allResources.filter((r) => r.kategori_utama === 'Bahan & Alat' && r.sub_kategori === 'Bahan');
   const equipAccessories = allResources.filter((r) => r.kategori_utama === 'Bahan & Alat' && r.sub_kategori === 'Accessories');
 
+  // Filter job items in Category III (Pemasangan Pipa HDPE) strictly by project target_perencanaan if set
+  const targetPerencanaan = project?.target_perencanaan ? project.target_perencanaan.trim() : '';
+  const filteredJobCategories = allCategories.map((cat) => {
+    const isPemasanganPipaCat =
+      cat.urutan === 3 ||
+      (cat.nama_kategori && cat.nama_kategori.toLowerCase().includes('pemasangan pipa'));
+
+    if (isPemasanganPipaCat && targetPerencanaan) {
+      return {
+        ...cat,
+        items: (cat.items || []).filter(
+          (it) => it.nama_item && it.nama_item.trim().toLowerCase() === targetPerencanaan.toLowerCase()
+        )
+      };
+    }
+    return cat;
+  });
+
+  if (project?.status === 'selesai') {
+    return (
+      <div className="bg-white rounded-lg border border-zinc-200 p-8 text-center space-y-3">
+        <div className="w-10 h-10 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mx-auto">
+          <Lock className="w-5 h-5" />
+        </div>
+        <div className="space-y-1">
+          <h2 className="text-sm font-semibold text-zinc-900">
+            Proyek Sudah Selesai
+          </h2>
+          <p className="text-xs text-zinc-500 max-w-md mx-auto">
+            Proyek <strong>{project.nama_pekerjaan}</strong> sudah berstatus <strong>Selesai</strong>, sehingga tidak dapat lagi menerima input atau perubahan laporan harian.
+          </p>
+          <p className="text-[11px] text-zinc-400">
+            Jika masih perlu mencatat laporan, ubah status proyek kembali ke <strong>Proses</strong> melalui halaman Dashboard atau Master Data Proyek.
+          </p>
+        </div>
+        {onCancel && (
+          <button
+            type="button"
+            onClick={onCancel}
+            className="px-4 py-2 rounded border border-zinc-300 hover:bg-zinc-50 text-zinc-700 text-xs font-medium transition"
+          >
+            Kembali ke Daftar Laporan
+          </button>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4 pb-24 md:pb-8">
       {/* Form Header Info */}
@@ -734,6 +784,12 @@ export default function DailyInputView({
             </h3>
             <span className="text-[11px] text-zinc-400">
               {addedJobItems.length} item pekerjaan terisi
+              {targetPerencanaan && (
+                <span className="ml-2 text-blue-600 font-medium">
+                  &bull; Target Pipa: {targetPerencanaan}
+                  {project?.target_panjang_pipa ? ` (${formatNumberIndo(project.target_panjang_pipa)} m)` : ''}
+                </span>
+              )}
             </span>
           </div>
         </div>
@@ -836,7 +892,7 @@ export default function DailyInputView({
             className="w-full text-xs px-3 py-2 bg-white border border-dashed border-zinc-300 hover:border-zinc-400 rounded-lg text-zinc-700 cursor-pointer focus:outline-none focus:border-blue-500"
           >
             <option value="">-- Pilih Pekerjaan yang Dihasilkan --</option>
-            {allCategories.map((cat) => (
+            {filteredJobCategories.map((cat) => (
               <optgroup key={cat.id} label={cat.nama_kategori}>
                 {(cat.items || []).map((it) => (
                   <option key={it.id} value={it.id}>

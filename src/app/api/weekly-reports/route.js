@@ -84,21 +84,27 @@ export async function GET(request) {
       thisWeekItemBreakdown[row.job_item_id].byDate[row.tanggal] = vol;
     }
 
-    // Assemble Job Items Summary
-    const jobItemsSummary = jobItems.map((item) => {
-      const prevVol = prevVolumeMap[item.id] || 0;
-      const weekBreakdown = thisWeekItemBreakdown[item.id] || { total: 0, byReportId: {}, byDate: {} };
-      const thisWeekVol = weekBreakdown.total;
-      const cumulativeVol = prevVol + thisWeekVol;
+    // Assemble Job Items Summary (only items that have non-zero values)
+    const jobItemsSummary = jobItems
+      .map((item) => {
+        const prevVol = prevVolumeMap[item.id] || 0;
+        const weekBreakdown = thisWeekItemBreakdown[item.id] || { total: 0, byReportId: {}, byDate: {} };
+        const thisWeekVol = weekBreakdown.total;
+        const cumulativeVol = prevVol + thisWeekVol;
 
-      return {
-        ...item,
-        prev_volume: prevVol,
-        current_week_volume: thisWeekVol,
-        cumulative_volume: cumulativeVol,
-        daily_breakdown: weekBreakdown.byReportId,
-      };
-    });
+        return {
+          ...item,
+          prev_volume: prevVol,
+          current_week_volume: thisWeekVol,
+          cumulative_volume: cumulativeVol,
+          daily_breakdown: weekBreakdown.byReportId,
+        };
+      })
+      .filter((item) => item.prev_volume > 0 || item.current_week_volume > 0 || item.cumulative_volume > 0);
+
+    // Only keep categories that have at least one item with value
+    const activeCategoryIds = new Set(jobItemsSummary.map((item) => item.category_id));
+    const filteredCategories = jobCategories.filter((cat) => activeCategoryIds.has(cat.id));
 
     // 7. Query Resource usages for this week & previous weeks
     const allResources = await query(
@@ -154,14 +160,14 @@ export async function GET(request) {
         cumulative_qty: cumulativeQty,
         daily_breakdown: breakdown.byReportId,
       };
-    }).filter((r) => r.cumulative_qty > 0 || r.current_week_qty > 0);
+    }).filter((r) => r.prev_qty > 0 || r.current_week_qty > 0 || r.cumulative_qty > 0);
 
     return NextResponse.json({
       project,
       minggu_ke: mingguKe,
       available_weeks: availableWeeks.length > 0 ? availableWeeks : [1],
       daily_reports: dailyReports,
-      categories: jobCategories,
+      categories: filteredCategories,
       job_items_summary: jobItemsSummary,
       resources_summary: resourcesSummary,
     });

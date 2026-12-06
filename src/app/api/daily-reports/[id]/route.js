@@ -87,6 +87,18 @@ export async function PUT(request, { params }) {
       resource_usages = [],
     } = body;
 
+    // Check if project is already completed
+    const [projRows] = await conn.query(
+      `SELECT p.status FROM daily_reports dr JOIN projects p ON dr.project_id = p.id WHERE dr.id = ?`,
+      [id]
+    );
+    if (projRows.length > 0 && projRows[0].status === 'selesai') {
+      return NextResponse.json(
+        { error: 'Proyek ini sudah berstatus Selesai. Laporan harian tidak dapat diubah.' },
+        { status: 403 }
+      );
+    }
+
     await conn.beginTransaction();
 
     // 1. Update report header

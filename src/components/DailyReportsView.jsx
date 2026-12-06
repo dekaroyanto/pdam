@@ -13,11 +13,13 @@ import { formatNumberIndo, formatDateIndo } from '@/lib/calculator';
 
 export default function DailyReportsView({
   projectId,
+  project = null,
   onEditReport,
   onAddNew,
   selectedReportId,
   onClearSelectedReport
 }) {
+  const isProjectDone = project?.status === 'selesai';
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(false);
   const [filterMinggu, setFilterMinggu] = useState('all');
@@ -122,12 +124,14 @@ export default function DailyReportsView({
             ))}
           </select>
 
-          <button
-            onClick={onAddNew}
-            className="px-3 py-1.5 rounded bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition"
-          >
-            + Input Baru
-          </button>
+          {!isProjectDone && (
+            <button
+              onClick={onAddNew}
+              className="px-3 py-1.5 rounded bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition"
+            >
+              + Input Baru
+            </button>
+          )}
         </div>
       </div>
 
@@ -353,17 +357,19 @@ export default function DailyReportsView({
               </div>
 
               <div className="flex items-center gap-2">
-                <button
-                  onClick={() => {
-                    const id = activeReportDetail.report.id;
-                    closeDetail();
-                    onEditReport(id);
-                  }}
-                  className="px-3 py-1.5 border border-zinc-300 rounded hover:bg-zinc-100 flex items-center gap-1 font-medium"
-                >
-                  <Edit3 className="w-3 h-3" />
-                  Edit
-                </button>
+                {!isProjectDone && (
+                  <button
+                    onClick={() => {
+                      const id = activeReportDetail.report.id;
+                      closeDetail();
+                      onEditReport(id);
+                    }}
+                    className="px-3 py-1.5 border border-zinc-300 rounded hover:bg-zinc-100 flex items-center gap-1 font-medium"
+                  >
+                    <Edit3 className="w-3 h-3" />
+                    Edit
+                  </button>
+                )}
                 <button
                   onClick={closeDetail}
                   className="px-3 py-1.5 bg-zinc-900 text-white rounded hover:bg-zinc-800 font-medium"

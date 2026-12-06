@@ -71,6 +71,15 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Data laporan wajib (project_id, minggu_ke, hari, tanggal) belum lengkap' }, { status: 400 });
     }
 
+    // Check if project is already completed
+    const [projRows] = await conn.query(`SELECT status FROM projects WHERE id = ?`, [project_id]);
+    if (projRows.length > 0 && projRows[0].status === 'selesai') {
+      return NextResponse.json(
+        { error: 'Proyek ini sudah berstatus Selesai. Tidak dapat menambah laporan harian baru.' },
+        { status: 403 }
+      );
+    }
+
     await conn.beginTransaction();
 
     // 1. Insert daily_reports

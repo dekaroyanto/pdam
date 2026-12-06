@@ -18,8 +18,8 @@ export async function POST() {
       projectId = existingProjects[0].id;
     } else {
       const [pRes] = await conn.query(
-        `INSERT INTO projects (nama_pekerjaan, no_spp, tanggal_spp, waktu_pelaksanaan, pelaksana, pengawas_bagian, kepala_seksi_bagian)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO projects (nama_pekerjaan, no_spp, tanggal_spp, waktu_pelaksanaan, pelaksana, pengawas_bagian, kepala_seksi_bagian, target_perencanaan, target_panjang_pipa)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           'Pengembangan Jaringan Pipa Distribusi Air Minum PDAM Wilayah Barat',
           'SPP/PDAM-DIR/XI/2026/089',
@@ -27,7 +27,9 @@ export async function POST() {
           90,
           'PT. TIRTA CIPTA TEKNIK',
           'Ir. Bambang Supriyadi, M.T.',
-          'Ahmad Fauzi, S.T.'
+          'Ahmad Fauzi, S.T.',
+          'Pemasangan Pipa HDPE PE-100 OD 90 mm (3 Inch)',
+          300
         ]
       );
       projectId = pRes.insertId;

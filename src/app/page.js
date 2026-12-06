@@ -133,6 +133,7 @@ export default function Home() {
   const handleInputSaved = (savedId) => {
     setEditingReportId(null);
     fetchDailyReports(selectedProjectId);
+    fetchProjects();
     setCurrentTab('daily');
     setSelectedReportId(savedId);
   };
@@ -147,6 +148,10 @@ export default function Home() {
         setCurrentTab={(tab) => {
           if (tab === 'input' && currentTab !== 'input') {
             setEditingReportId(null);
+          }
+          if (tab === 'dashboard') {
+            fetchProjects();
+            if (selectedProjectId) fetchDailyReports(selectedProjectId);
           }
           setCurrentTab(tab);
         }}
@@ -172,6 +177,7 @@ export default function Home() {
                 project={selectedProject}
                 projects={projects}
                 dailyReports={dailyReports}
+                onRefreshProjects={fetchProjects}
                 onNavigate={(tab) => {
                   if (tab === 'input') setEditingReportId(null);
                   setCurrentTab(tab);
@@ -188,6 +194,7 @@ export default function Home() {
             {currentTab === 'input' && (
               <DailyInputView
                 projectId={selectedProjectId}
+                project={selectedProject}
                 editReportId={editingReportId}
                 onSaveSuccess={handleInputSaved}
                 onCancel={() => {
@@ -200,6 +207,7 @@ export default function Home() {
             {currentTab === 'daily' && (
               <DailyReportsView
                 projectId={selectedProjectId}
+                project={selectedProject}
                 selectedReportId={selectedReportId}
                 onClearSelectedReport={() => setSelectedReportId(null)}
                 onEditReport={handleEditReport}

@@ -7,7 +7,17 @@ export async function GET() {
       SELECT 
         p.*,
         COUNT(DISTINCT r.id) as total_reports,
-        MAX(r.tanggal) as latest_report_date
+        MAX(r.tanggal) as latest_report_date,
+        COALESCE((
+          SELECT SUM(dp.volume_harian)
+          FROM daily_progress dp
+          JOIN daily_reports dr ON dp.daily_report_id = dr.id
+          JOIN job_items ji ON dp.job_item_id = ji.id
+          WHERE dr.project_id = p.id
+            AND p.target_perencanaan IS NOT NULL
+            AND p.target_perencanaan != ''
+            AND LOWER(TRIM(ji.nama_item)) = LOWER(TRIM(p.target_perencanaan))
+        ), 0) as realisasi_panjang_pipa
       FROM projects p
       LEFT JOIN daily_reports r ON p.id = r.project_id
       GROUP BY p.id
@@ -30,16 +40,25 @@ export async function POST(request) {
       waktu_pelaksanaan, 
       pelaksana,
       pengawas_bagian,
-      kepala_seksi_bagian
+      kepala_seksi_bagian,
+      target_perencanaan,
+      target_panjang_pipa,
+      status
     } = body;
 
     if (!nama_pekerjaan) {
       return NextResponse.json({ error: 'Nama pekerjaan wajib diisi' }, { status: 400 });
     }
 
+    const parsedTargetPanjang =
+      target_panjang_pipa !== null && target_panjang_pipa !== undefined && target_panjang_pipa !== ''
+        ? parseFloat(target_panjang_pipa)
+        : null;
+    const projectStatus = status === 'selesai' ? 'selesai' : 'proses';
+
     const result = await query(
-      `INSERT INTO projects (nama_pekerjaan, no_spp, tanggal_spp, waktu_pelaksanaan, pelaksana, pengawas_bagian, kepala_seksi_bagian)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO projects (nama_pekerjaan, no_spp, tanggal_spp, waktu_pelaksanaan, pelaksana, pengawas_bagian, kepala_seksi_bagian, target_perencanaan, target_panjang_pipa, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         nama_pekerjaan,
         no_spp || null,
@@ -48,6 +67,9 @@ export async function POST(request) {
         pelaksana || null,
         pengawas_bagian || null,
         kepala_seksi_bagian || null,
+        target_perencanaan || null,
+        !isNaN(parsedTargetPanjang) ? parsedTargetPanjang : null,
+        projectStatus,
       ]
     );
 
@@ -60,6 +82,9 @@ export async function POST(request) {
       pelaksana,
       pengawas_bagian,
       kepala_seksi_bagian,
+      target_perencanaan,
+      target_panjang_pipa: !isNaN(parsedTargetPanjang) ? parsedTargetPanjang : null,
+      status: projectStatus,
     }, { status: 201 });
   } catch (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
@@ -70,6 +95,7 @@ export async function PUT(request) {
   try {
     const body = await request.json();
     const { 
+      action,
       id, 
       nama_pekerjaan, 
       no_spp, 
@@ -77,12 +103,29 @@ export async function PUT(request) {
       waktu_pelaksanaan, 
       pelaksana,
       pengawas_bagian,
-      kepala_seksi_bagian
+      kepala_seksi_bagian,
+      target_perencanaan,
+      target_panjang_pipa,
+      status
     } = body;
+
+    if (action === 'update_status') {
+      if (!id || !['proses', 'selesai'].includes(status)) {
+        return NextResponse.json({ error: 'ID proyek dan status valid (proses/selesai) wajib diisi' }, { status: 400 });
+      }
+      await query(`UPDATE projects SET status = ? WHERE id = ?`, [status, id]);
+      return NextResponse.json({ success: true, status, message: `Status proyek diubah menjadi ${status}` });
+    }
 
     if (!id || !nama_pekerjaan) {
       return NextResponse.json({ error: 'ID dan Nama Pekerjaan wajib diisi' }, { status: 400 });
     }
+
+    const parsedTargetPanjang =
+      target_panjang_pipa !== null && target_panjang_pipa !== undefined && target_panjang_pipa !== ''
+        ? parseFloat(target_panjang_pipa)
+        : null;
+    const projectStatus = status === 'selesai' ? 'selesai' : 'proses';
 
     await query(
       `UPDATE projects 
@@ -92,7 +135,10 @@ export async function PUT(request) {
            waktu_pelaksanaan = ?,
            pelaksana = ?,
            pengawas_bagian = ?,
-           kepala_seksi_bagian = ?
+           kepala_seksi_bagian = ?,
+           target_perencanaan = ?,
+           target_panjang_pipa = ?,
+           status = ?
        WHERE id = ?`,
       [
         nama_pekerjaan,
@@ -102,6 +148,9 @@ export async function PUT(request) {
         pelaksana || null,
         pengawas_bagian || null,
         kepala_seksi_bagian || null,
+        target_perencanaan || null,
+        !isNaN(parsedTargetPanjang) ? parsedTargetPanjang : null,
+        projectStatus,
         id
       ]
     );

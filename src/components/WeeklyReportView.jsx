@@ -38,10 +38,17 @@ export default function WeeklyReportView({ projectId }) {
   const categoriesMap = {};
   if (weeklyData?.categories && weeklyData?.job_items_summary) {
     for (const cat of weeklyData.categories) {
-      categoriesMap[cat.id] = {
-        name: cat.nama_kategori,
-        items: weeklyData.job_items_summary.filter((it) => it.category_id === cat.id)
-      };
+      const catItems = weeklyData.job_items_summary.filter(
+        (it) =>
+          it.category_id === cat.id &&
+          ((it.prev_volume || 0) > 0 || (it.current_week_volume || 0) > 0 || (it.cumulative_volume || 0) > 0)
+      );
+      if (catItems.length > 0) {
+        categoriesMap[cat.id] = {
+          name: cat.nama_kategori,
+          items: catItems
+        };
+      }
     }
   }
 
@@ -208,7 +215,8 @@ export default function WeeklyReportView({ projectId }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-100 print:divide-zinc-300">
-                {Object.entries(categoriesMap).map(([catId, cat]) => (
+                {Object.keys(categoriesMap).length > 0 ? (
+                  Object.entries(categoriesMap).map(([catId, cat]) => (
                   <React.Fragment key={catId}>
                     <tr className="bg-zinc-100/70 font-semibold text-zinc-800 print:bg-zinc-200 print:text-black">
                       <td colSpan={6} className="py-1.5 px-3 text-[11px] uppercase tracking-wide">
@@ -218,7 +226,10 @@ export default function WeeklyReportView({ projectId }) {
 
                     {cat.items.map((it, idx) => {
                       const isExpanded = expandedItem === it.id;
-                      const hasDays = it.daily_breakdown && Object.keys(it.daily_breakdown).length > 0;
+                      const nonZeroDays = (weeklyData?.daily_reports || []).filter(
+                        (dr) => (it.daily_breakdown?.[dr.id] || 0) > 0
+                      );
+                      const hasDays = nonZeroDays.length > 0;
 
                       return (
                         <React.Fragment key={it.id}>
@@ -258,7 +269,7 @@ export default function WeeklyReportView({ projectId }) {
                               <td colSpan={6} className="p-2.5 pl-8">
                                 <div className="text-[11px] text-zinc-500 mb-1">Rincian Per Hari:</div>
                                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                                  {weeklyData.daily_reports.map((dr) => {
+                                  {nonZeroDays.map((dr) => {
                                     const vol = it.daily_breakdown[dr.id] || 0;
                                     return (
                                       <div key={dr.id} className="p-1 rounded bg-white border border-zinc-200 flex justify-between text-xs">
@@ -277,7 +288,14 @@ export default function WeeklyReportView({ projectId }) {
                       );
                     })}
                   </React.Fragment>
-                ))}
+                ))
+                ) : (
+                  <tr>
+                    <td colSpan={6} className="p-4 text-center text-zinc-400 text-xs">
+                      Belum ada data volume pekerjaan pada minggu ini.
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
